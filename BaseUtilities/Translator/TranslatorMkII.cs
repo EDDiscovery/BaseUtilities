@@ -239,7 +239,7 @@ namespace BaseUtils
 
             Language = Path.GetFileNameWithoutExtension(langsel.Item2);
 
-            System.Diagnostics.Debug.WriteLine("Load Language " + Language);
+            System.Diagnostics.Trace.WriteLine("Translator Load Language " + langsel.Item1);
             logger?.WriteLine("Read " + langsel.Item2 + " from " + langsel.Item1);
 
             string tlfile = Path.Combine(langsel.Item1, langsel.Item2);
@@ -337,7 +337,7 @@ namespace BaseUtils
                                 }
                                 else
                                 {
-                                    System.Diagnostics.Debug.WriteLine("Reading file " + filename);
+                                    System.Diagnostics.Trace.WriteLine("Translator Reading language file " + filename);
                                     logger?.WriteLine("Readingfile " + filename);
                                 }
                             }
@@ -475,26 +475,26 @@ namespace BaseUtils
         {
             List<Tuple<string, string>> languages = new List<Tuple<string, string>>();
 
-//            System.Diagnostics.Debug.WriteLine($"Working folder {Directory.GetCurrentDirectory()}");
+            //System.Diagnostics.Trace.WriteLine($"Working folder {Directory.GetCurrentDirectory()}");
 
             foreach (string folder in txfolders)
             {
                 try
                 {
+                    //System.Diagnostics.Trace.WriteLine($"Try folder {folder}");
                     if (Directory.Exists(folder))       // stops any unness asserts
                     {
+                       
                         List<FileInfo> allFiles = Directory.EnumerateFiles(folder, "*.tlf", SearchOption.TopDirectoryOnly).Select(f => new FileInfo(f)).OrderBy(p => p.LastWriteTime).ToList();
                         allFiles.AddRange(Directory.EnumerateFiles(folder, "*.tlx", SearchOption.TopDirectoryOnly).Select(f => new FileInfo(f)).OrderBy(p => p.LastWriteTime).ToList());
-                        System.Diagnostics.Debug.WriteLine("Translator Check folder " + folder);
+                        
                         foreach (FileInfo f in allFiles)
                         {
-#if !DEBUG
-                            if ( f.Name.Contains("example-ex"))
-                                continue;
-#endif
-
                             if (languages.Find(x => x.Item2.Equals(f.Name)) == null)        // if not already found this language, add
+                            {
                                 languages.Add(new Tuple<string, string>(folder, f.Name));   // folder and name
+                             //   System.Diagnostics.Trace.WriteLine($"Found translation file {f.FullName}");
+                            }
                         }
                     }
                 }
