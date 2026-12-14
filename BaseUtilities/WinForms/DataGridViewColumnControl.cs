@@ -19,6 +19,9 @@ using System.Windows.Forms;
 namespace BaseUtils
 {
     // Builds on Base Enhancements to add column control drop down dialogs and column reorder
+    // the dialog presented on right click of the menu bar allows selection of word wrap and column visibility
+    // even if the column is not visible its shown, except if the header text is ~DISABLED~ in which case its never shown
+    // word wrap control of the selected column is shown
 
     public class DataGridViewColumnControl : DataGridViewBaseEnhancements
     {
@@ -82,13 +85,16 @@ namespace BaseUtils
 
                 foreach (DataGridViewColumn c in this.Columns)      // add in ticks for all columns
                 {
-                    var tsitem = new System.Windows.Forms.ToolStripMenuItem();
-                    tsitem.CheckState = c.Visible ? CheckState.Checked : CheckState.Unchecked;
-                    tsitem.Text = c.HeaderText.HasChars() ? c.HeaderText : ("C" + (c.Index + 1).ToString());
-                    tsitem.Tag = c;
-                    tsitem.Size = new System.Drawing.Size(178, 22);
-                    tsitem.Click += Tsitem_Click;
-                    columnContextMenu.Items.Add(tsitem);
+                    if (!c.HeaderText.Equals("~DISABLED~"))
+                    {
+                        var tsitem = new System.Windows.Forms.ToolStripMenuItem();
+                        tsitem.CheckState = c.Visible ? CheckState.Checked : CheckState.Unchecked;
+                        tsitem.Text = c.HeaderText.HasChars() ? c.HeaderText : $"C{c.Index + 1}";
+                        tsitem.Tag = c;
+                        tsitem.Size = new System.Drawing.Size(178, 22);
+                        tsitem.Click += Tsitem_Click;
+                        columnContextMenu.Items.Add(tsitem);
+                    }
                 }
 
                 if (PerColumnWordWrapControl && HitIndex>=0 && Columns[HitIndex] is DataGridViewTextBoxColumn)        // bug #3376 check hitindex, Sept 26 only allow text columns to have word wrap controlled.. other column types don't respond
