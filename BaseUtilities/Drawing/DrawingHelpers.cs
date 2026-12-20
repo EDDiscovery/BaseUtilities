@@ -12,6 +12,7 @@
  * governing permissions and limitations under the License.
  */
 
+using BaseUtils;
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -255,6 +256,18 @@ public static partial class DrawingHelpersStaticFunc
     public static float ScaleSize(this Font f, float nominalat12)      //given a font, and size at normal 12 point, what size should i make it now
     {
         return f.GetHeight() / 18 * nominalat12;
+    }
+
+    // from the ToString() version of size, parse back
+    public static Size Parse(this string size, Size defaultvalue)
+    {
+        StringParser sp = new StringParser(size);
+        if (sp.IsStringMoveOn("{Width=") && sp.TryGetNext(out int width) && sp.IsCharMoveOn(',') && sp.IsStringMoveOn("Height=") && sp.TryGetNext(out int height) && sp.IsCharMoveOn('}'))
+        {
+            return new Size(width, height);
+        }
+        else
+            return defaultvalue;
     }
 
     // used to compute ImageAttributes, given a disabled scaling, a remap table, and a optional color matrix
