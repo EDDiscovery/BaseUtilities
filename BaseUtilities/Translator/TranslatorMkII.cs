@@ -35,6 +35,10 @@ public static class TranslatorExtensionsMkII
     {
         return BaseUtils.TranslatorMkII.Instance.IsDefined(s) ? BaseUtils.TranslatorMkII.Instance.Translate(s) : s;
     }
+    static public string TxW(this string s, bool warn)      // if warn = true, normal Tx.  If not, only translate if there
+    {
+        return warn ? BaseUtils.TranslatorMkII.Instance.Translate(s) : BaseUtils.TranslatorMkII.Instance.IsDefined(s) ? BaseUtils.TranslatorMkII.Instance.Translate(s) : s;
+    }
     static public string PTx(this string s)             // a marker to show its programatically translated later
     {
         return s;
@@ -529,7 +533,7 @@ namespace BaseUtils
         // if translator is off english is returned.
         // any <code> items are returned as is.
 
-        public string Translate(string english)
+        public string Translate(string english, bool warn = true)
         {
             if (translations != null && !english.StartsWith("<code"))
             {
@@ -560,8 +564,11 @@ namespace BaseUtils
                 }
                 else
                 {
-                    logger?.WriteLine($"{key}: {english.EscapeControlChars().AlwaysQuoteString()} @");
-                    Debugger.TraceBreak($"*** MKII Missing Translate ID:\r\n{english.CalcSha8()}: {english.EscapeControlChars().AlwaysQuoteString()} @");
+                    if (warn)
+                    {
+                        logger?.WriteLine($"{key}: {english.EscapeControlChars().AlwaysQuoteString()} @");
+                        Debugger.TraceBreak($"*** MKII Missing Translate ID:\r\n{english.CalcSha8()}: {english.EscapeControlChars().AlwaysQuoteString()} @");
+                    }
                     string errtext = "! " + english + " !";          // no id at all, use ! to indicate
                     translations[key] = new Entry(errtext);
                     return errtext;
