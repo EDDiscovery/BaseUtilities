@@ -172,7 +172,7 @@ namespace EMK.LightGeometry
         }
     }
 
-    public struct Vector3
+    public struct Vector3 : IComparable
     {
         public float X;
         public float Y;
@@ -207,6 +207,11 @@ namespace EMK.LightGeometry
         public override string ToString()
         {
             return $"({X.ToStringInvariant()},{Y.ToStringInvariant()},{Z.ToStringInvariant()})";
+        }
+
+        public int CompareTo(object obj)
+        {
+            return obj is Vector3 v3 && v3.X == X && v3.Y == Y && v3.Z == Z ? 0 : -1;
         }
     }
 }

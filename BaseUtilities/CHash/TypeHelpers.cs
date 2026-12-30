@@ -1,5 +1,5 @@
 ﻿/*
- * Copyright © 2017-2020 EDDiscovery development team
+ * Copyright 2017-2026 EDDiscovery development team
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this
  * file except in compliance with the License. You may obtain a copy of the License at
@@ -10,13 +10,12 @@
  * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
  * ANY KIND, either express or implied. See the License for the specific language
  * governing permissions and limitations under the License.
- * 
- *
  */
+
 using QuickJSON.Utils;
 using System;
+using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
@@ -238,11 +237,188 @@ namespace BaseUtils
             }
         }
 
+
+        /// <summary>
+        /// Try and compare two instances - will compare values which are IComparable, in Dictionaries/Lists and normal items
+        /// using IComparable is better than Equatable as its more widely supported
+        /// </summary>
+
+        public static List<string> ComparePropertiesFields(this Object left, Object right, BindingFlags bf = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                                                            bool properties = true, bool fields = true, bool throwit = true)
+        {
+            List<string> errlist = new List<string>();
+
+            foreach (MemberInfo mi in right.GetType().GetMembers(bf))
+            {
+                if (mi.MemberType == MemberTypes.Property && properties)
+                {
+                }
+                else if (mi.MemberType == MemberTypes.Field && fields)
+                {
+                    FieldInfo fi = mi as FieldInfo;
+                    var ca = fi.GetCustomAttributes(typeof(CompilerGeneratedAttribute), false);     // ignore backing fields of properties by seeing if its a compiler generated
+                    if (ca.Length != 0)
+                        continue;
+                }
+                else
+                    continue;
+
+                dynamic vl = mi.GetValue(left);         // dynamic fetch left and right values
+                dynamic vr = mi.GetValue(right);
+
+                if ((object)vl == null)                 // case to object to allow structs to not except during the null/null check
+                {
+                    if ((object)vr != null)
+                        errlist.Add(mi.Name);
+                }
+                else if ((object)vr == null)
+                {
+                    errlist.Add(mi.Name);
+                }
+                else
+                {                                       // both not null
+                    if (vl is IDictionary)
+                    {
+                        var d1 = (System.Collections.IDictionary)vl;
+                        var d2 = (System.Collections.IDictionary)vr;
+
+                        if (d1.Count == d2.Count)           // same number of keys..
+                        {
+                            foreach (System.Collections.DictionaryEntry kvp in d1)
+                            {
+                                bool notsame = false;
+
+                                if (d2.Contains(kvp.Key))   // and therefore d2 must contain all d1's keys
+                                {
+                                    dynamic a1 = d1[kvp.Key];       // grab values
+                                    dynamic a2 = d2[kvp.Key];
+
+                                    if ((object)a1 == null)     // null/null check
+                                    {
+                                        notsame = (object)a2 != null;
+                                    }
+                                    else if ((object)a2 == null)
+                                    {
+                                        notsame = true;
+                                    }
+                                    else if (a1 is IComparable)
+                                    {
+                                        notsame = a1.CompareTo(a2) != 0;
+                                    }
+                                    else if (a1.GetType().IsClass)                             // if class go into it and check its fields
+                                    {
+                                        List<string> res = ComparePropertiesFields(a1, a2, bf, properties, fields, throwit);
+                                        errlist.AddRange(res);
+                                    }
+                                    else
+                                    {
+                                        System.Diagnostics.Debug.WriteLine($"Type Compare Can't check {mi.Name}");
+                                        if (throwit)
+                                            throw new NotImplementedException($"Type Compare Can't check IDict Entry {mi.Name}");
+                                    }
+                                }
+                                else
+                                {
+                                    notsame = true;
+                                }
+
+                                if (notsame)
+                                {
+                                    errlist.Add(mi.Name);
+                                    break;
+                                }
+                            }
+                        }
+                        else
+                        {
+                            errlist.Add(mi.Name);
+                        }
+                    }
+                    else if (IsEnumerable(vl.GetType()) && !(vl is string))
+                    {
+                        var e1 = (System.Collections.IList)vl;
+                        var e2 = (System.Collections.IList)vr;
+
+                        if (e1.Count == e2.Count)
+                        {
+                            for (int i = 0; i < e1.Count; i++)
+                            {
+                                dynamic a1 = e1[i];
+                                dynamic a2 = e2[i];
+
+                                bool notsame = false;
+
+                                if ((object)a1 == null)     // null/null check
+                                {
+                                    notsame = (object)a2 != null;
+                                }
+                                else if ((object)a2 == null)
+                                {
+                                    notsame = true;
+                                }
+                                else if (a1 is IComparable)
+                                {
+                                    notsame = a1.CompareTo(a2) != 0;
+                                }
+                                else if (a1.GetType().IsClass)                             // if class go into it and check its fields
+                                {
+                                    List<string> res = ComparePropertiesFields(a1, a2, bf, properties, fields, throwit);
+                                    errlist.AddRange(res);
+                                }
+                                else
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"Type Compare Can't check {mi.Name}");
+                                    if (throwit)
+                                        throw new NotImplementedException($"Type Compare Can't check IEnum Entry {mi.Name}");
+                                    break;
+                                }
+
+                                if (notsame)
+                                {
+                                    errlist.Add(mi.Name);
+                                    break;
+                                }
+                            }
+                        }
+                        else
+                            errlist.Add(mi.Name);
+                    }
+                    else
+                    {
+                        if (typeof(IComparable).IsAssignableFrom(vl.GetType()))     // if implementing IComparable
+                        {
+                            if (vl.CompareTo(vr) != 0)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"{mi.Name} {vl.GetType().Name} failed compare {vl} vs {vr}");
+                                errlist.Add(mi.Name);
+                            }
+                            else
+                            {
+                                //System.Diagnostics.Debug.WriteLine($"{mi.Name} {vl.GetType().Name} checked {vl} vs {vr}");
+                            }
+                        }
+                        else if (vl.GetType().IsClass)                             // if class go into it and check its fields
+                        {
+                            List<string> res = ComparePropertiesFields(vl, vr, bf, properties, fields, throwit);
+                            errlist.AddRange(res);
+                        }
+                        else
+                        {
+                            System.Diagnostics.Debug.WriteLine($"Type Compare Can't check {mi.Name}");
+                            if (throwit)
+                                throw new NotImplementedException($"Type Compare Can't check {mi.Name}");
+                        }
+                    }
+                }
+            }
+
+            return errlist;
+        }
+
         // is T the default of T?
         public static bool IsDefault<T>(this T value) where T : struct
         {
             bool isDefault = value.Equals(default(T));
-
             return isDefault;
         }
 
@@ -264,5 +440,6 @@ namespace BaseUtils
         {
             return typeof(System.Collections.IEnumerable).IsAssignableFrom(type);
         }
+
     }
 }
